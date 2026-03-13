@@ -1,0 +1,1184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>SignVault — Smart Signature Verification</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+    :root{
+      --bg:#080812;--surface:#0E0E1E;--surface2:#161628;--surface3:#1E1E35;
+      --border:#2A2A45;--primary:#7C5CFC;--pglow:rgba(124,92,252,.28);
+      --plight:#A78BFA;--gold:#F0A500;--gold2:#FFC947;
+      --ok:#22C55E;--err:#EF4444;--warn:#F59E0B;
+      --tx:#F1F5F9;--tx2:#CBD5E1;--muted:#64748B;
+      --r:16px;--rl:24px;
+    }
+    html{scroll-behavior:smooth}
+    body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--tx);
+      min-height:100vh;max-width:480px;margin:0 auto;overflow-x:hidden;position:relative}
+    body::before{content:'';position:fixed;inset:0;
+      background:radial-gradient(ellipse at 15% 40%,rgba(124,92,252,.07) 0%,transparent 55%),
+                 radial-gradient(ellipse at 85% 15%,rgba(240,165,0,.05) 0%,transparent 50%);
+      pointer-events:none;z-index:0}
+    ::-webkit-scrollbar{width:3px}
+    ::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+    h1,h2,.brand{font-family:'Cinzel',serif;letter-spacing:.05em}
+    .mono{font-family:'DM Mono',monospace}
+    .hidden{display:none!important}
+    /* VIEWS */
+    .view{display:none;min-height:100vh;padding-bottom:84px;animation:vin .3s ease}
+    .view.active{display:block}
+    @keyframes vin{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+    /* SPLASH */
+    #splash{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;
+      align-items:center;justify-content:center;z-index:100;transition:opacity .5s}
+    .splash-logo{font-family:'Cinzel',serif;font-size:2rem;font-weight:600;
+      background:linear-gradient(135deg,var(--plight),var(--gold));
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:6px}
+    .splash-sub{color:var(--muted);font-size:.8rem;letter-spacing:.12em;text-transform:uppercase}
+    .spinner{width:30px;height:30px;border:3px solid var(--border);border-top-color:var(--primary);
+      border-radius:50%;animation:spin .8s linear infinite;margin-top:32px}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    /* LOGIN */
+    #view-login{display:flex;flex-direction:column;align-items:center;justify-content:center;
+      min-height:100vh;padding:40px 28px;text-align:center;padding-bottom:40px}
+    .login-logo{width:76px;height:76px;background:linear-gradient(135deg,var(--primary),#4A2FC0);
+      border-radius:22px;display:flex;align-items:center;justify-content:center;
+      margin:0 auto 22px;box-shadow:0 0 40px var(--pglow)}
+    .login-title{font-size:2rem;background:linear-gradient(135deg,var(--tx),var(--plight));
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:8px}
+    .login-desc{color:var(--muted);font-size:.9rem;line-height:1.65;max-width:270px;
+      margin:0 auto 36px}
+    .feat-list{list-style:none;text-align:left;margin:0 auto 40px;
+      display:flex;flex-direction:column;gap:12px;max-width:300px}
+    .feat-list li{display:flex;align-items:center;gap:12px;font-size:.875rem;color:var(--tx2)}
+    .feat-ic{width:34px;height:34px;background:var(--surface2);border-radius:9px;
+      display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0}
+    .btn-google{display:flex;align-items:center;justify-content:center;gap:12px;
+      width:100%;max-width:300px;padding:15px 24px;background:#fff;color:#1f1f1f;
+      border:none;border-radius:13px;font-family:'DM Sans',sans-serif;font-size:.95rem;
+      font-weight:600;cursor:pointer;transition:all .2s;box-shadow:0 4px 20px rgba(0,0,0,.3)}
+    .btn-google:active{transform:scale(.97)}
+    .btn-google img{width:21px;height:21px}
+    /* HEADER */
+    #app-header{position:sticky;top:0;z-index:50;background:rgba(8,8,18,.92);
+      backdrop-filter:blur(20px);border-bottom:1px solid var(--border);
+      padding:14px 18px;display:flex;align-items:center;justify-content:space-between}
+    .hbrand{font-family:'Cinzel',serif;font-size:1.05rem;font-weight:600;
+      background:linear-gradient(135deg,var(--plight),var(--gold));
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent}
+    .hactions{display:flex;gap:10px;align-items:center}
+    .icon-btn{width:38px;height:38px;background:var(--surface2);border-radius:9px;
+      display:flex;align-items:center;justify-content:center;border:none;cursor:pointer;
+      color:var(--tx2);position:relative;transition:background .15s}
+    .icon-btn:active{background:var(--surface3)}
+    .nbadge{position:absolute;top:-3px;right:-3px;width:16px;height:16px;
+      background:var(--err);border-radius:50%;font-size:.6rem;display:flex;
+      align-items:center;justify-content:center;font-weight:700;color:#fff;
+      border:2px solid var(--bg)}
+    .avatar{width:34px;height:34px;border-radius:50%;object-fit:cover;
+      border:2px solid var(--primary);cursor:pointer}
+    .avatar-fb{width:34px;height:34px;border-radius:50%;
+      background:linear-gradient(135deg,var(--primary),#4A2FC0);
+      display:flex;align-items:center;justify-content:center;
+      font-size:.875rem;font-weight:600;color:#fff;cursor:pointer}
+    /* USER MENU */
+    #user-menu{position:fixed;top:68px;right:16px;background:var(--surface2);
+      border:1px solid var(--border);border-radius:14px;padding:6px;z-index:60;
+      min-width:196px;box-shadow:0 8px 30px rgba(0,0,0,.5);animation:vin .2s ease}
+    /* CONTENT */
+    .content{padding:22px 18px}
+    /* PAGE HEADER */
+    .ph{margin-bottom:22px}
+    .ph-back{margin-bottom:10px}
+    .ptitle{font-size:1.5rem;margin-bottom:4px}
+    .psub{color:var(--muted);font-size:.875rem}
+    /* WELCOME BANNER */
+    .welcome{background:linear-gradient(135deg,var(--surface2),var(--surface3));
+      border:1px solid var(--border);border-radius:var(--rl);padding:22px;
+      margin-bottom:22px;position:relative;overflow:hidden}
+    .welcome::after{content:'';position:absolute;top:-40px;right:-40px;width:130px;
+      height:130px;background:var(--pglow);border-radius:50%;filter:blur(30px)}
+    .wlabel{font-size:.7rem;text-transform:uppercase;letter-spacing:.12em;
+      color:var(--muted);margin-bottom:3px}
+    .wname{font-family:'Cinzel',serif;font-size:1.25rem}
+    .wsub{font-size:.8rem;color:var(--muted);margin-top:6px}
+    /* ACTION CARDS */
+    .acards{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px}
+    .acard{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);
+      padding:22px 14px;text-align:center;cursor:pointer;transition:all .2s;
+      position:relative;overflow:hidden;-webkit-tap-highlight-color:transparent}
+    .acard:active{transform:scale(.96)}
+    .acard.add{border-color:rgba(124,92,252,.4)}
+    .acard.ver{border-color:rgba(240,165,0,.4)}
+    .acard-ic{width:52px;height:52px;border-radius:14px;display:flex;align-items:center;
+      justify-content:center;margin:0 auto 14px;font-size:1.4rem}
+    .add .acard-ic{background:rgba(124,92,252,.18)}
+    .ver .acard-ic{background:rgba(240,165,0,.15)}
+    .acard-lbl{font-family:'Cinzel',serif;font-size:.78rem;font-weight:600;letter-spacing:.05em}
+    .add .acard-lbl{color:var(--plight)}
+    .ver .acard-lbl{color:var(--gold2)}
+    .acard-desc{font-size:.72rem;color:var(--muted);margin-top:4px;line-height:1.4}
+    .sec-title{font-family:'Cinzel',serif;font-size:.8rem;letter-spacing:.08em;
+      color:var(--muted);text-transform:uppercase;margin-bottom:10px}
+    /* STEPS */
+    .steps{display:flex;align-items:center;margin-bottom:26px}
+    .step{display:flex;align-items:center;gap:7px;flex:1}
+    .step-n{width:26px;height:26px;border-radius:50%;background:var(--surface3);
+      border:1px solid var(--border);display:flex;align-items:center;justify-content:center;
+      font-size:.72rem;font-weight:600;color:var(--muted);flex-shrink:0;transition:all .3s}
+    .step.active .step-n{background:var(--primary);border-color:var(--primary);color:#fff}
+    .step.done .step-n{background:var(--ok);border-color:var(--ok);color:#fff}
+    .step-lbl{font-size:.72rem;color:var(--muted);transition:color .3s}
+    .step.active .step-lbl{color:var(--plight)}
+    .step.done .step-lbl{color:var(--ok)}
+    .step-line{height:1px;flex:1;background:var(--border);margin:0 6px}
+    .sp{display:none}.sp.active{display:block}
+    /* FORM */
+    .fg{margin-bottom:18px}
+    label{display:block;font-size:.85rem;font-weight:500;color:var(--tx2);margin-bottom:7px}
+    input[type=text],input[type=email],input[type=search],textarea{
+      width:100%;padding:13px 15px;background:var(--surface2);border:1px solid var(--border);
+      border-radius:11px;color:var(--tx);font-family:'DM Sans',sans-serif;font-size:.9rem;
+      outline:none;transition:border-color .2s;-webkit-appearance:none}
+    input:focus,textarea:focus{border-color:var(--primary)}
+    input::placeholder,textarea::placeholder{color:var(--muted)}
+    /* CANVAS */
+    .cwrap{background:#fff;border-radius:14px;overflow:hidden;position:relative;
+      height:210px;border:2px solid var(--border);transition:border-color .3s}
+    .cwrap.dots-ok{border-color:var(--gold);box-shadow:0 0 20px rgba(240,165,0,.2)}
+    #sig-canvas{display:block;width:100%;height:100%;touch-action:none}
+    .chint{position:absolute;bottom:7px;right:10px;font-size:.68rem;color:#aaa;
+      pointer-events:none;font-family:'DM Mono',monospace}
+    /* DOT COUNTER */
+    .dotbar{display:flex;align-items:center;gap:8px;margin-top:10px;padding:11px 14px;
+      background:var(--surface2);border-radius:11px;border:1px solid var(--border)}
+    .dotlbl{font-size:.78rem;color:var(--muted);flex:1}
+    .dotdots{display:flex;gap:6px}
+    .dd{width:10px;height:10px;border-radius:50%;background:var(--border);transition:all .3s}
+    .dd.on{background:var(--gold);box-shadow:0 0 8px rgba(240,165,0,.5)}
+    .cactions{display:flex;gap:8px;margin-top:10px}
+    /* BUTTONS */
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;
+      padding:13px 18px;border-radius:11px;font-family:'DM Sans',sans-serif;
+      font-size:.9rem;font-weight:600;cursor:pointer;border:none;transition:all .2s;
+      text-decoration:none;-webkit-tap-highlight-color:transparent}
+    .btn:active{transform:scale(.96)}
+    .btn-primary{background:linear-gradient(135deg,var(--primary),#4A2FC0);color:#fff;
+      box-shadow:0 4px 18px var(--pglow)}
+    .btn-gold{background:linear-gradient(135deg,var(--gold),#C88A00);color:#1a1000;font-weight:700}
+    .btn-danger{background:rgba(239,68,68,.12);color:var(--err);
+      border:1px solid rgba(239,68,68,.28)}
+    .btn-outline{background:transparent;border:1px solid var(--border);color:var(--tx2)}
+    .btn-ghost{background:var(--surface2);color:var(--tx2)}
+    .btn-sm{padding:8px 14px;font-size:.78rem;border-radius:8px}
+    .btn:disabled{opacity:.45;cursor:not-allowed;transform:none!important}
+    .btn-full{width:100%}
+    .flex-1{flex:1}
+    /* INFO CARD */
+    .icard{background:var(--surface2);border:1px solid var(--border);
+      border-radius:var(--r);padding:18px;margin-bottom:18px}
+    .icard-ic{font-size:1.3rem;margin-bottom:7px}
+    .icard-t{font-size:.9rem;font-weight:600;margin-bottom:4px}
+    .icard-x{font-size:.8rem;color:var(--muted);line-height:1.55}
+    /* VERIFY */
+    .sbar{position:relative;margin-bottom:22px}
+    .sbar input{padding-left:42px}
+    .sic{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--muted)}
+    .scard{background:var(--surface2);border:1px solid var(--border);
+      border-radius:var(--r);padding:14px;margin-bottom:10px;cursor:pointer;transition:all .2s}
+    .scard:active{border-color:var(--primary);transform:scale(.98)}
+    .scard.sel{border-color:var(--primary);background:rgba(124,92,252,.1)}
+    .sthumb{width:100%;height:78px;background:#fff;border-radius:8px;overflow:hidden;margin-bottom:10px}
+    .sthumb img{width:100%;height:100%;object-fit:contain}
+    .smeta{display:flex;justify-content:space-between;align-items:center}
+    .sown{font-size:.88rem;font-weight:600}
+    .sdate{font-size:.72rem;color:var(--muted)}
+    .vform{background:var(--surface);border:1px solid var(--border);
+      border-radius:var(--rl);padding:22px}
+    .vform-t{font-family:'Cinzel',serif;font-size:.95rem;margin-bottom:18px}
+    /* MY SIGS */
+    .sigcard{background:var(--surface);border:1px solid var(--border);
+      border-radius:var(--rl);padding:18px;margin-bottom:14px;position:relative}
+    .sch{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px}
+    .scn{font-size:.95rem;font-weight:600}
+    .scd{font-size:.72rem;color:var(--muted)}
+    .sprev{background:#fff;border-radius:10px;overflow:hidden;height:95px;
+      margin-bottom:14px;display:flex;align-items:center;justify-content:center}
+    .sprev img{max-width:100%;max-height:90px;object-fit:contain}
+    .otprow{background:var(--surface2);border:1px solid var(--border);border-radius:10px;
+      padding:11px 14px;display:flex;justify-content:space-between;align-items:center;
+      margin-bottom:10px}
+    .otplbl{font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+    .otpval{font-family:'DM Mono',monospace;font-size:1.05rem;font-weight:600;
+      color:var(--gold);letter-spacing:.18em}
+    .sca{display:flex;gap:7px}
+    /* NOTIFS */
+    .nitem{background:var(--surface);border:1px solid var(--border);
+      border-radius:var(--r);padding:14px;margin-bottom:10px;
+      display:flex;gap:11px;align-items:flex-start}
+    .nitem.unread{border-left:3px solid var(--err)}
+    .nic{width:38px;height:38px;border-radius:9px;display:flex;align-items:center;
+      justify-content:center;font-size:1rem;flex-shrink:0}
+    .nic.warn{background:rgba(239,68,68,.13)}
+    .nic.info{background:rgba(124,92,252,.13)}
+    .nmsg{font-size:.84rem;line-height:1.5;color:var(--tx2)}
+    .ntime{font-size:.7rem;color:var(--muted);margin-top:3px}
+    /* EMPTY */
+    .empty{text-align:center;padding:50px 18px}
+    .empty-ic{font-size:2.8rem;margin-bottom:10px}
+    .empty-t{font-size:.95rem;color:var(--tx2);margin-bottom:4px}
+    .empty-x{font-size:.82rem;color:var(--muted)}
+    /* BOTTOM NAV */
+    #bnav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;
+      max-width:480px;background:rgba(8,8,18,.96);backdrop-filter:blur(20px);
+      border-top:1px solid var(--border);display:flex;justify-content:space-around;
+      padding:7px 0 14px;z-index:40}
+    .ni{display:flex;flex-direction:column;align-items:center;gap:3px;
+      padding:7px 18px;cursor:pointer;color:var(--muted);transition:color .2s;
+      position:relative;-webkit-tap-highlight-color:transparent}
+    .ni.active{color:var(--plight)}
+    .ni svg{width:21px;height:21px}
+    .nlbl{font-size:.62rem;font-weight:500;text-transform:uppercase;letter-spacing:.05em}
+    .nbdot{position:absolute;top:4px;right:13px;width:7px;height:7px;
+      background:var(--err);border-radius:50%;border:2px solid var(--bg)}
+    /* MODALS */
+    .mover{position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;
+      align-items:flex-end;z-index:200;backdrop-filter:blur(4px);animation:fadeIn .2s}
+    @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+    .msheet{width:100%;max-width:480px;margin:0 auto;background:var(--surface);
+      border-radius:26px 26px 0 0;padding:28px 22px 40px;animation:sup .3s ease;
+      border-top:1px solid var(--border)}
+    @keyframes sup{from{transform:translateY(100%)}to{transform:translateY(0)}}
+    .mdrag{width:34px;height:4px;background:var(--border);border-radius:2px;
+      margin:0 auto 22px}
+    .mtitle{font-family:'Cinzel',serif;font-size:1.15rem;text-align:center;margin-bottom:6px}
+    .msub{font-size:.85rem;color:var(--muted);text-align:center;margin-bottom:24px}
+    .otpbig{background:var(--surface2);border:2px solid var(--gold);border-radius:14px;
+      padding:22px;text-align:center;margin-bottom:18px}
+    .otpbig-lbl{font-size:.7rem;text-transform:uppercase;letter-spacing:.1em;
+      color:var(--muted);margin-bottom:7px}
+    .otpbig-val{font-family:'DM Mono',monospace;font-size:1.9rem;font-weight:500;
+      color:var(--gold);letter-spacing:.28em}
+    #qrc{display:flex;justify-content:center;margin:16px 0;padding:14px;
+      background:#fff;border-radius:14px}
+    /* TOAST */
+    #toast{position:fixed;top:18px;left:50%;
+      transform:translateX(-50%) translateY(-80px);background:var(--surface2);
+      border:1px solid var(--border);border-radius:11px;padding:11px 18px;
+      font-size:.84rem;font-weight:500;z-index:999;transition:transform .3s;
+      white-space:nowrap;max-width:330px;text-align:center;
+      box-shadow:0 8px 28px rgba(0,0,0,.4);pointer-events:none}
+    #toast.show{transform:translateX(-50%) translateY(0)}
+    #toast.success{border-color:var(--ok);color:var(--ok)}
+    #toast.error{border-color:var(--err);color:var(--err)}
+    #toast.info{border-color:var(--primary);color:var(--plight)}
+    /* RESULT */
+    .rres{text-align:center;padding:16px 0}
+    .ric{font-size:3.8rem;margin-bottom:14px}
+    .rtitle{font-family:'Cinzel',serif;font-size:1.25rem;margin-bottom:7px}
+    .rtitle.ok{color:var(--ok)}.rtitle.no{color:var(--err)}
+    .rdet{background:var(--surface2);border-radius:11px;padding:14px;margin-top:18px;text-align:left}
+    .rrow{display:flex;justify-content:space-between;padding:8px 0;
+      border-bottom:1px solid var(--border);font-size:.84rem}
+    .rrow:last-child{border:none}
+    .rk{color:var(--muted)}.rv{font-weight:500}
+    /* ALERTS */
+    .alert{padding:11px 14px;border-radius:9px;font-size:.82rem;margin-bottom:14px;
+      display:flex;gap:9px;align-items:flex-start;line-height:1.5}
+    .alert-warn{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);color:var(--warn)}
+    .alert-info{background:rgba(124,92,252,.1);border:1px solid rgba(124,92,252,.3);color:var(--plight)}
+    /* CHIPS */
+    .chip{display:inline-flex;align-items:center;padding:3px 9px;border-radius:20px;
+      font-size:.7rem;font-weight:500}
+    .chip-on{background:rgba(34,197,94,.13);color:var(--ok)}
+    /* LOADING */
+    .ldots span{animation:bk 1.2s infinite}
+    .ldots span:nth-child(2){animation-delay:.2s}
+    .ldots span:nth-child(3){animation-delay:.4s}
+    @keyframes bk{0%,80%,100%{opacity:.25}40%{opacity:1}}
+  </style>
+</head>
+<body>
+
+<!-- SPLASH -->
+<div id="splash">
+  <div class="splash-logo">SignVault</div>
+  <div class="splash-sub">Smart Signature Verification</div>
+  <div class="spinner"></div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- ===== LOGIN VIEW ===== -->
+<div id="view-login" class="view" style="padding-bottom:0">
+  <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:40px 26px">
+    <div class="login-logo">
+      <svg width="38" height="38" viewBox="0 0 24 24" fill="white">
+        <path d="M17 8C8 10 5.9 16.17 3.82 19.5c-1.5 2.5 2.5 1 3.68-.5C9 17 11.72 15 15 14c3.28-1 5.41-2.63 6-7-.59 1.37-1.4 1-4 1z"/>
+        <path d="M12 2C6.48 2 2 6.48 2 12c0 5.52 4.48 10 10 10s10-4.48 10-10c0-5.52-4.48-10-10-10zm-1 14H9V8h2v8zm4 0h-2V8h2v8z" opacity=".5"/>
+      </svg>
+    </div>
+    <h1 class="login-title">SignVault</h1>
+    <p class="login-desc">Secure digital signature verification with OTP protection and real-time alerts</p>
+    <ul class="feat-list">
+      <li><div class="feat-ic">✍️</div><span>Draw & register your unique signature</span></li>
+      <li><div class="feat-ic">🔐</div><span>Auto-generated OTP code per signature</span></li>
+      <li><div class="feat-ic">🔔</div><span>Real-time alerts on verification attempts</span></li>
+      <li><div class="feat-ic">📱</div><span>QR code sharing for instant lookup</span></li>
+    </ul>
+    <button class="btn-google" onclick="signInGoogle()">
+      <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="G">
+      Sign in with Google
+    </button>
+    <p style="margin-top:18px;font-size:.72rem;color:var(--muted);text-align:center">
+      Powered by Supabase · Free to use
+    </p>
+  </div>
+</div>
+
+<!-- ===== MAIN APP ===== -->
+<div id="main-app" class="hidden">
+
+  <!-- HEADER -->
+  <header id="app-header">
+    <div class="hbrand">SignVault</div>
+    <div class="hactions">
+      <button class="icon-btn" onclick="showView('notifs')" id="nbtn" title="Notifications">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" width="19" height="19">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+        </svg>
+        <span class="nbadge hidden" id="nbadge">0</span>
+      </button>
+      <div id="uavatar" onclick="toggleMenu()"></div>
+    </div>
+  </header>
+
+  <!-- USER MENU -->
+  <div id="user-menu" class="hidden">
+    <div id="um-name" style="padding:11px 14px;font-weight:600;border-bottom:1px solid var(--border);font-size:.9rem"></div>
+    <div id="um-email" style="padding:4px 14px 11px;color:var(--muted);font-size:.76rem;border-bottom:1px solid var(--border)"></div>
+    <button onclick="signOutUser()" style="display:flex;align-items:center;gap:9px;width:100%;padding:11px 14px;background:none;border:none;color:var(--err);font-family:'DM Sans',sans-serif;font-size:.88rem;cursor:pointer;border-radius:8px;font-weight:500">
+      <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+      Sign Out
+    </button>
+  </div>
+
+  <!-- ===== HOME ===== -->
+  <div id="view-home" class="view">
+    <div class="content">
+      <div class="welcome">
+        <div class="wlabel">Welcome back</div>
+        <div class="wname" id="wname">—</div>
+        <div class="wsub">What would you like to do today?</div>
+      </div>
+      <div class="acards">
+        <div class="acard add" onclick="showView('add')">
+          <div class="acard-ic">✍️</div>
+          <div class="acard-lbl">Add Signature</div>
+          <div class="acard-desc">Register with OTP protection</div>
+        </div>
+        <div class="acard ver" onclick="showView('verify')">
+          <div class="acard-ic">🔍</div>
+          <div class="acard-lbl">Verify Signature</div>
+          <div class="acard-desc">Authenticate with OTP code</div>
+        </div>
+      </div>
+      <div class="sec-title">My Recent Signatures</div>
+      <div id="recent-list">
+        <div class="empty"><div class="empty-ic">📋</div>
+        <div class="empty-t">No signatures yet</div>
+        <div class="empty-x">Add your first signature to get started</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== ADD SIGNATURE ===== -->
+  <div id="view-add" class="view">
+    <div class="content">
+      <div class="ph">
+        <div class="ph-back"><button class="btn btn-ghost btn-sm" onclick="showView('home')">← Back</button></div>
+        <h2 class="ptitle">Add Signature</h2>
+        <p class="psub">Register your signature & receive a secure OTP</p>
+      </div>
+      <!-- Step tabs -->
+      <div class="steps">
+        <div class="step active" id="st1"><div class="step-n">1</div><div class="step-lbl">Info</div></div>
+        <div class="step-line"></div>
+        <div class="step" id="st2"><div class="step-n">2</div><div class="step-lbl">Sign</div></div>
+        <div class="step-line"></div>
+        <div class="step" id="st3"><div class="step-n">3</div><div class="step-lbl">Done</div></div>
+      </div>
+      <!-- Step 1 -->
+      <div id="sp1" class="sp active">
+        <div class="icard">
+          <div class="icard-ic">💡</div>
+          <div class="icard-t">How It Works</div>
+          <div class="icard-x">
+            1. Enter your name below<br>
+            2. Draw your signature on the canvas<br>
+            3. Tap <strong style="color:var(--gold)">3 small dots (•••)</strong> after your signature to confirm<br>
+            4. You'll get a unique <strong>OTP code</strong> — keep it secret, share only with trusted verifiers
+          </div>
+        </div>
+        <div class="fg">
+          <label for="sname">Full Name <span style="color:var(--err)">*</span></label>
+          <input type="text" id="sname" placeholder="Enter your full name" autocomplete="name">
+        </div>
+        <div class="fg">
+          <label for="spurpose">Usage Hint (optional)</label>
+          <input type="text" id="spurpose" placeholder="e.g. Official Documents, Contracts…">
+        </div>
+        <button class="btn btn-primary btn-full" onclick="goStep(2)">Continue to Sign →</button>
+      </div>
+      <!-- Step 2 -->
+      <div id="sp2" class="sp">
+        <div class="alert alert-info">
+          <span>ℹ️</span>
+          <span>Draw your signature then tap <strong>3 small dots •••</strong> after it to unlock saving</span>
+        </div>
+        <label>Draw Your Signature</label>
+        <div class="cwrap" id="cwrap">
+          <canvas id="sig-canvas"></canvas>
+          <div class="chint">sign here</div>
+        </div>
+        <div class="dotbar">
+          <span class="dotlbl">Dot confirmation (tap • • • after signing)</span>
+          <div class="dotdots">
+            <div class="dd" id="d1"></div>
+            <div class="dd" id="d2"></div>
+            <div class="dd" id="d3"></div>
+          </div>
+        </div>
+        <div class="cactions">
+          <button class="btn btn-outline btn-sm flex-1" onclick="clearSig()">🗑 Clear</button>
+          <button class="btn btn-primary btn-sm flex-1" id="savebtn" onclick="saveSig()" disabled>Save Signature →</button>
+        </div>
+        <button class="btn btn-ghost btn-sm btn-full" style="margin-top:8px" onclick="goStep(1)">← Back</button>
+      </div>
+      <!-- Step 3 -->
+      <div id="sp3" class="sp">
+        <div style="text-align:center;padding:36px 18px">
+          <div style="font-size:3.5rem;margin-bottom:14px">🎉</div>
+          <h2 style="font-family:'Cinzel',serif;margin-bottom:8px">Signature Saved!</h2>
+          <p style="color:var(--muted);font-size:.875rem">Your OTP code was shown — screenshot it if needed.</p>
+          <button class="btn btn-primary btn-full" style="margin-top:22px" onclick="showView('mine')">View My Signatures</button>
+          <button class="btn btn-ghost btn-full" style="margin-top:8px" onclick="resetAdd();showView('home')">Go Home</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== VERIFY ===== -->
+  <div id="view-verify" class="view">
+    <div class="content">
+      <div class="ph">
+        <div class="ph-back"><button class="btn btn-ghost btn-sm" onclick="showView('home')">← Back</button></div>
+        <h2 class="ptitle">Verify Signature</h2>
+        <p class="psub">Search, then confirm with OTP + purpose</p>
+      </div>
+      <!-- Search panel -->
+      <div id="vsearch">
+        <div class="sbar">
+          <div class="sic">
+            <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
+          </div>
+          <input type="search" id="sinput" placeholder="Search by signer name…" oninput="searchSigs(this.value)">
+        </div>
+        <div id="sresults">
+          <div class="empty" style="padding:36px 0">
+            <div class="empty-ic">🔍</div>
+            <div class="empty-t">Search for a signer</div>
+            <div class="empty-x">Type at least 2 characters</div>
+          </div>
+        </div>
+      </div>
+      <!-- Verify form panel -->
+      <div id="vform" class="hidden">
+        <div id="vsel-preview" style="margin-bottom:14px"></div>
+        <div class="vform">
+          <div class="vform-t">Enter Verification Details</div>
+          <div class="fg">
+            <label>Your Name <span style="color:var(--err)">*</span></label>
+            <input type="text" id="vname" placeholder="Your full name">
+          </div>
+          <div class="fg">
+            <label>Verification OTP <span style="color:var(--err)">*</span></label>
+            <input type="text" id="votp" placeholder="OTP code from signature owner"
+              style="font-family:'DM Mono',monospace;letter-spacing:.15em;text-transform:uppercase" maxlength="9">
+          </div>
+          <div class="fg">
+            <label>Purpose <span style="color:var(--err)">*</span></label>
+            <input type="text" id="vpurpose" placeholder="Why are you verifying? (e.g. Contract)">
+          </div>
+          <div class="alert alert-warn" style="margin-bottom:14px">
+            <span>⚠️</span>
+            <span style="font-size:.78rem">Wrong OTP will be logged and the signature owner <strong>will be notified immediately</strong>.</span>
+          </div>
+          <button class="btn btn-gold btn-full" onclick="doVerify()">🔐 Verify Signature</button>
+          <button class="btn btn-ghost btn-full" style="margin-top:8px" onclick="resetVerify()">← Search Again</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== MY SIGNATURES ===== -->
+  <div id="view-mine" class="view">
+    <div class="content">
+      <div class="ph">
+        <h2 class="ptitle">My Signatures</h2>
+        <p class="psub">Manage your registered signatures & OTP codes</p>
+      </div>
+      <button class="btn btn-primary btn-full" onclick="showView('add')" style="margin-bottom:18px">+ Add New Signature</button>
+      <div id="mine-list">
+        <div class="empty"><div class="empty-ic">✍️</div>
+        <div class="empty-t">No signatures yet</div>
+        <div class="empty-x">Tap "Add New Signature" above</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== NOTIFICATIONS ===== -->
+  <div id="view-notifs" class="view">
+    <div class="content">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
+        <div><h2 class="ptitle">Notifications</h2><p class="psub">Verification attempt alerts</p></div>
+        <button class="btn btn-ghost btn-sm" onclick="markAllRead()">Mark all read</button>
+      </div>
+      <div id="notif-list">
+        <div class="empty"><div class="empty-ic">🔔</div>
+        <div class="empty-t">No notifications</div>
+        <div class="empty-x">You'll be alerted when someone verifies your signature</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <nav id="bnav">
+    <div class="ni active" onclick="showView('home')" id="nav-home">
+      <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+      <span class="nlbl">Home</span>
+    </div>
+    <div class="ni" onclick="showView('add')" id="nav-add">
+      <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+      <span class="nlbl">Add</span>
+    </div>
+    <div class="ni" onclick="showView('verify')" id="nav-verify">
+      <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      <span class="nlbl">Verify</span>
+    </div>
+    <div class="ni" onclick="showView('mine')" id="nav-mine">
+      <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+      <span class="nlbl">Mine</span>
+    </div>
+    <div class="ni" onclick="showView('notifs')" id="nav-notifs">
+      <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+      <span class="nlbl">Alerts</span>
+      <span class="nbdot hidden" id="navbdot"></span>
+    </div>
+  </nav>
+</div>
+
+<!-- OTP MODAL -->
+<div id="otp-modal" class="mover hidden">
+  <div class="msheet">
+    <div class="mdrag"></div>
+    <div class="mtitle">🔐 Your OTP Code</div>
+    <div class="msub">Keep this secret. Share only with trusted verifiers.</div>
+    <div class="otpbig">
+      <div class="otpbig-lbl">Verification OTP</div>
+      <div class="otpbig-val" id="motp">----·----</div>
+    </div>
+    <button class="btn btn-outline btn-full" onclick="copyOTP()" style="margin-bottom:14px">📋 Copy OTP Code</button>
+    <div id="qrc"></div>
+    <div class="alert alert-warn" style="margin:14px 0">
+      <span>⚠️</span>
+      <div style="font-size:.78rem"><strong>Important:</strong> Screenshot or note this OTP. You need it whenever someone wants to verify your signature. Never post it publicly.</div>
+    </div>
+    <button class="btn btn-primary btn-full" onclick="closeOTP()">✓ Got It, Close</button>
+  </div>
+</div>
+
+<!-- RESULT MODAL -->
+<div id="res-modal" class="mover hidden">
+  <div class="msheet">
+    <div class="mdrag"></div>
+    <div id="res-content"></div>
+    <button class="btn btn-primary btn-full" onclick="closeResult()" style="margin-top:14px">Close</button>
+  </div>
+</div>
+
+<script>
+// ============================================================
+//  ⚙️  CONFIGURATION — REPLACE THESE WITH YOUR SUPABASE VALUES
+// ============================================================
+const SUPA_URL  = 'https://fuiajmyrxmlwfcxtqrlo.supabase.co';   // e.g. https://abcxyz.supabase.co
+const SUPA_KEY  = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ1aWFqbXlyeG1sd2ZjeHRxcmxvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM0MjQwMDAsImV4cCI6MjA4OTAwMDAwMH0.Qp7_6Rz-FGVBBSyZrA69lDyHxjIfc5zT1Ijcr5anELE';       // Project Settings → API → anon public key
+// ============================================================
+
+let _supa, _user, _pad;
+let _dots = 0, _dotT = 0, _selSig = null, _unread = 0;
+
+// ─── INIT ────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', async () => {
+  _supa = window.supabase.createClient(SUPA_URL, SUPA_KEY);
+
+  _supa.auth.onAuthStateChange(async (ev, sess) => {
+    if (sess?.user) {
+      _user = sess.user;
+      await upsertProfile();
+      hideSplash();
+      showApp();
+      const p = new URLSearchParams(location.search);
+      const vId = p.get('verify');
+      if (vId) { showView('verify'); await loadSigById(vId); }
+      else showView('home');
+      setupRealtime();
+      loadBadge();
+    } else {
+      _user = null;
+      hideSplash();
+      showLogin();
+    }
+  });
+
+  const { data: { session } } = await _supa.auth.getSession();
+  if (!session) { hideSplash(); showLogin(); }
+});
+
+function hideSplash() {
+  const s = document.getElementById('splash');
+  s.style.opacity = '0';
+  setTimeout(() => s.remove(), 500);
+}
+function showApp() {
+  document.getElementById('main-app').classList.remove('hidden');
+  document.getElementById('view-login').style.display = 'none';
+  renderUserUI();
+}
+function showLogin() {
+  document.getElementById('main-app').classList.add('hidden');
+  const el = document.getElementById('view-login');
+  el.style.display = 'flex';
+}
+function renderUserUI() {
+  if (!_user) return;
+  const name = _user.user_metadata?.full_name || _user.email?.split('@')[0] || 'User';
+  document.getElementById('wname').textContent = name;
+  document.getElementById('um-name').textContent = name;
+  document.getElementById('um-email').textContent = _user.email;
+  const av = document.getElementById('uavatar');
+  const img = _user.user_metadata?.avatar_url;
+  av.innerHTML = img
+    ? `<img src="${img}" class="avatar" alt="${h(name)}">`
+    : `<div class="avatar-fb">${name[0].toUpperCase()}</div>`;
+}
+
+// ─── AUTH ─────────────────────────────────────────────────────
+async function signInGoogle() {
+  const { error } = await _supa.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: location.origin + location.pathname }
+  });
+  if (error) toast('Sign-in failed: ' + error.message, 'error');
+}
+async function signOutUser() {
+  await _supa.auth.signOut();
+  document.getElementById('user-menu').classList.add('hidden');
+}
+function toggleMenu() {
+  document.getElementById('user-menu').classList.toggle('hidden');
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('#user-menu') && !e.target.closest('#uavatar'))
+    document.getElementById('user-menu').classList.add('hidden');
+});
+
+async function upsertProfile() {
+  const { data } = await _supa.from('profiles').select('id').eq('id', _user.id).maybeSingle();
+  if (!data) {
+    const m = _user.user_metadata || {};
+    await _supa.from('profiles').insert({
+      id: _user.id, email: _user.email,
+      full_name: m.full_name || _user.email?.split('@')[0],
+      avatar_url: m.avatar_url
+    });
+  }
+}
+
+// ─── NAVIGATION ───────────────────────────────────────────────
+function showView(id) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.ni').forEach(n => n.classList.remove('active'));
+  const view = document.getElementById('view-' + id);
+  if (view) { view.classList.add('active'); view.scrollTop = 0; }
+  const nav = document.getElementById('nav-' + id);
+  if (nav) nav.classList.add('active');
+  // Per-view hooks
+  if (id === 'add')    initPad();
+  if (id === 'mine')   loadMine();
+  if (id === 'home')   loadRecent();
+  if (id === 'notifs') loadNotifs();
+  if (id === 'verify') resetVerify();
+}
+
+// ─── CANVAS ───────────────────────────────────────────────────
+function initPad() {
+  setTimeout(() => {
+    const cv = document.getElementById('sig-canvas');
+    if (!cv) return;
+    const wrap = cv.parentElement;
+    const ratio = window.devicePixelRatio || 1;
+    cv.width  = wrap.offsetWidth  * ratio;
+    cv.height = wrap.offsetHeight * ratio;
+    cv.style.width  = wrap.offsetWidth  + 'px';
+    cv.style.height = wrap.offsetHeight + 'px';
+    cv.getContext('2d').scale(ratio, ratio);
+    if (_pad) _pad.off();
+    _pad = new SignaturePad(cv, {
+      backgroundColor: 'rgb(255,255,255)',
+      penColor: 'rgb(20,20,50)',
+      minWidth: 1.2, maxWidth: 3,
+      velocityFilterWeight: 0.7
+    });
+    _pad.addEventListener('endStroke', onStroke);
+  }, 120);
+}
+
+function onStroke() {
+  const data = _pad.toData();
+  if (!data?.length) return;
+  const last = data[data.length - 1];
+  if (isDot(last)) {
+    const now = Date.now();
+    if (now - _dotT > 3500) _dots = 0;
+    _dots++;
+    _dotT = now;
+    setDotUI(_dots);
+    if (_dots >= 3) onThreeDots();
+  } else {
+    const b = bounds(last);
+    if (b.w > 18 || b.h > 18) { _dots = 0; _dotT = 0; setDotUI(0); }
+  }
+}
+
+function isDot(stroke) {
+  const b = bounds(stroke);
+  return b.w < 13 && b.h < 13;
+}
+function bounds(stroke) {
+  const pts = stroke.points || [];
+  if (!pts.length) return { w: 0, h: 0 };
+  const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+  return { w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+}
+function setDotUI(n) {
+  for (let i = 1; i <= 3; i++)
+    document.getElementById('d'+i)?.classList.toggle('on', i <= n);
+}
+function onThreeDots() {
+  document.getElementById('cwrap').classList.add('dots-ok');
+  document.getElementById('savebtn').disabled = false;
+  toast('✅ 3 dots detected! Tap "Save Signature"', 'success');
+}
+function clearSig() {
+  if (_pad) _pad.clear();
+  _dots = 0; _dotT = 0; setDotUI(0);
+  document.getElementById('cwrap').classList.remove('dots-ok');
+  document.getElementById('savebtn').disabled = true;
+}
+
+// ─── ADD SIGNATURE STEPS ─────────────────────────────────────
+function goStep(n) {
+  if (n === 2) {
+    const nm = document.getElementById('sname').value.trim();
+    if (!nm) { toast('Please enter your name', 'error'); return; }
+  }
+  document.querySelectorAll('.sp').forEach(p => p.classList.remove('active'));
+  document.getElementById('sp' + n).classList.add('active');
+  for (let i = 1; i <= 3; i++) {
+    const t = document.getElementById('st' + i);
+    t.className = 'step ' + (i < n ? 'done' : i === n ? 'active' : '');
+  }
+  if (n === 2) initPad();
+}
+
+async function saveSig() {
+  const name = document.getElementById('sname').value.trim();
+  const hint = document.getElementById('spurpose').value.trim();
+  if (!_pad || _pad.isEmpty()) { toast('Please draw your signature', 'error'); return; }
+  const btn = document.getElementById('savebtn');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    const img = _pad.toDataURL('image/png');
+    const otp = makeOTP();
+    const { data, error } = await _supa.from('signatures').insert({
+      user_id: _user.id, signer_name: name,
+      signature_data: img, otp_code: otp,
+      purpose_hint: hint || null
+    }).select().single();
+    if (error) throw error;
+    goStep(3);
+    showOTPModal(otp, data.id);
+    toast('Signature saved!', 'success');
+  } catch(e) {
+    toast('Error: ' + e.message, 'error');
+    btn.disabled = false; btn.textContent = 'Save Signature →';
+  }
+}
+
+function resetAdd() {
+  document.getElementById('sname').value = '';
+  document.getElementById('spurpose').value = '';
+  clearSig(); goStep(1);
+}
+
+// ─── OTP ──────────────────────────────────────────────────────
+function makeOTP() {
+  const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let o = '';
+  for (let i = 0; i < 8; i++) {
+    if (i === 4) o += '-';
+    o += c[Math.floor(Math.random() * c.length)];
+  }
+  return o;
+}
+
+function showOTPModal(otp, sigId) {
+  document.getElementById('motp').textContent = otp;
+  document.getElementById('otp-modal').classList.remove('hidden');
+  const qrc = document.getElementById('qrc');
+  qrc.innerHTML = '';
+  const url = `${location.origin}${location.pathname}?verify=${sigId}`;
+  try {
+    new QRCode(qrc, { text: url, width: 160, height: 160,
+      colorDark: '#0E0E1E', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+  } catch(e) {
+    qrc.innerHTML = `<p style="font-size:.72rem;color:var(--muted);text-align:center;word-break:break-all">${url}</p>`;
+  }
+}
+function closeOTP() { document.getElementById('otp-modal').classList.add('hidden'); }
+function copyOTP() {
+  const v = document.getElementById('motp').textContent;
+  navigator.clipboard?.writeText(v)
+    .then(() => toast('OTP copied!', 'success'))
+    .catch(() => toast('OTP: ' + v, 'info'));
+}
+
+// ─── MY SIGNATURES ───────────────────────────────────────────
+async function loadMine() {
+  const list = document.getElementById('mine-list');
+  list.innerHTML = `<div style="text-align:center;padding:40px"><div class="spinner" style="margin:0 auto"></div></div>`;
+  const { data } = await _supa.from('signatures').select('*')
+    .eq('user_id', _user.id).eq('is_active', true)
+    .order('created_at', { ascending: false });
+  if (!data?.length) {
+    list.innerHTML = `<div class="empty"><div class="empty-ic">✍️</div><div class="empty-t">No signatures yet</div><div class="empty-x">Tap "Add New Signature" above</div></div>`;
+    return;
+  }
+  list.innerHTML = data.map(s => `
+    <div class="sigcard">
+      <div class="sch">
+        <div><div class="scn">${h(s.signer_name)}</div><div class="scd">${fdate(s.created_at)}</div></div>
+        <span class="chip chip-on">Active</span>
+      </div>
+      <div class="sprev"><img src="${s.signature_data}" alt="sig"></div>
+      <div class="otprow">
+        <div><div class="otplbl">OTP Code</div>
+          <div class="otpval" id="ov-${s.id}" style="filter:blur(5px);cursor:pointer"
+               onclick="revOTP('${s.id}')">${h(s.otp_code)}</div></div>
+        <button class="btn btn-outline btn-sm" onclick="revOTP('${s.id}')">👁 Show</button>
+      </div>
+      <div class="sca">
+        <button class="btn btn-ghost btn-sm flex-1" onclick="sigQR('${s.id}','${h(s.signer_name)}')">📱 QR</button>
+        <button class="btn btn-danger btn-sm flex-1" onclick="delSig('${s.id}')">🗑 Delete</button>
+      </div>
+    </div>`).join('');
+}
+
+function revOTP(id) {
+  const el = document.getElementById('ov-' + id);
+  if (el) { el.style.filter = 'none'; el.style.cursor = 'default'; }
+}
+
+async function delSig(id) {
+  if (!confirm('Delete this signature? This cannot be undone.')) return;
+  const { error } = await _supa.from('signatures').update({ is_active: false })
+    .eq('id', id).eq('user_id', _user.id);
+  if (error) { toast('Error: ' + error.message, 'error'); return; }
+  toast('Signature deleted', 'info'); loadMine();
+}
+
+function sigQR(id, name) {
+  const url = `${location.origin}${location.pathname}?verify=${id}`;
+  const m = document.createElement('div');
+  m.className = 'mover';
+  m.innerHTML = `<div class="msheet">
+    <div class="mdrag"></div>
+    <div class="mtitle">📱 Share QR Code</div>
+    <div class="msub">Verifier scans this — they still need your OTP</div>
+    <div id="tqr" style="display:flex;justify-content:center;padding:14px;background:#fff;border-radius:14px;margin-bottom:12px"></div>
+    <p style="font-size:.7rem;color:var(--muted);text-align:center;word-break:break-all;margin-bottom:18px">${url}</p>
+    <button class="btn btn-primary btn-full" onclick="this.closest('.mover').remove()">Close</button>
+  </div>`;
+  document.body.appendChild(m);
+  setTimeout(() => {
+    try { new QRCode(document.getElementById('tqr'),
+      { text: url, width: 180, height: 180, colorDark:'#0E0E1E', colorLight:'#fff' }); }
+    catch(e) {}
+  }, 100);
+  m.addEventListener('click', e => { if (e.target === m) m.remove(); });
+}
+
+async function loadRecent() {
+  if (!_user) return;
+  const c = document.getElementById('recent-list');
+  const { data } = await _supa.from('signatures').select('*')
+    .eq('user_id', _user.id).eq('is_active', true)
+    .order('created_at', { ascending: false }).limit(3);
+  if (!data?.length) {
+    c.innerHTML = `<div class="empty"><div class="empty-ic">📋</div><div class="empty-t">No signatures yet</div><div class="empty-x">Add your first signature to get started</div></div>`;
+    return;
+  }
+  c.innerHTML = data.map(s => `
+    <div class="scard" onclick="showView('mine')">
+      <div class="smeta">
+        <div><div class="sown">${h(s.signer_name)}</div><div class="sdate">${fdate(s.created_at)}</div></div>
+        <span class="chip chip-on">Active</span>
+      </div>
+    </div>`).join('');
+}
+
+// ─── VERIFY ──────────────────────────────────────────────────
+let _stimer;
+function searchSigs(q) {
+  clearTimeout(_stimer);
+  if (!q || q.trim().length < 2) {
+    document.getElementById('sresults').innerHTML = `<div class="empty" style="padding:36px 0"><div class="empty-ic">🔍</div><div class="empty-t">Type at least 2 characters</div></div>`;
+    return;
+  }
+  document.getElementById('sresults').innerHTML = `<div style="text-align:center;padding:36px;color:var(--muted)"><span class="ldots"><span>•</span><span>•</span><span>•</span></span></div>`;
+  _stimer = setTimeout(() => doSearch(q.trim()), 420);
+}
+
+async function doSearch(q) {
+  const { data } = await _supa.from('signatures')
+    .select('id,signer_name,signature_data,created_at')
+    .ilike('signer_name', `%${q}%`).eq('is_active', true).limit(10);
+  const c = document.getElementById('sresults');
+  if (!data?.length) {
+    c.innerHTML = `<div class="empty" style="padding:36px 0"><div class="empty-ic">😔</div><div class="empty-t">No results for "${h(q)}"</div><div class="empty-x">No signature registered under that name</div></div>`;
+    return;
+  }
+  c.innerHTML = data.map(s => `
+    <div class="scard" onclick="selectSig('${s.id}','${h(s.signer_name)}','${fdate(s.created_at)}','${encodeURIComponent(s.signature_data)}')">
+      <div class="sthumb"><img src="${s.signature_data}" alt="sig preview"></div>
+      <div class="smeta">
+        <div class="sown">${h(s.signer_name)}</div>
+        <div class="sdate">Registered ${fdate(s.created_at)}</div>
+      </div>
+    </div>`).join('');
+}
+
+function selectSig(id, name, date, encImg) {
+  _selSig = id;
+  document.getElementById('vsearch').classList.add('hidden');
+  document.getElementById('vform').classList.remove('hidden');
+  const img = decodeURIComponent(encImg);
+  document.getElementById('vsel-preview').innerHTML = `
+    <div class="scard sel" style="cursor:default">
+      <div class="sthumb" style="height:90px"><img src="${img}" alt="selected sig"></div>
+      <div class="smeta">
+        <div class="sown">✓ ${h(name)}</div>
+        <div class="sdate">Registered ${date}</div>
+      </div>
+    </div>`;
+}
+
+async function loadSigById(id) {
+  const { data } = await _supa.from('signatures').select('*').eq('id', id).eq('is_active', true).maybeSingle();
+  if (data) selectSig(data.id, data.signer_name, fdate(data.created_at), encodeURIComponent(data.signature_data));
+}
+
+function resetVerify() {
+  _selSig = null;
+  const vs = document.getElementById('vsearch');
+  const vf = document.getElementById('vform');
+  if (vs) vs.classList.remove('hidden');
+  if (vf) vf.classList.add('hidden');
+  const si = document.getElementById('sinput');
+  if (si) si.value = '';
+  ['vname','votp','vpurpose'].forEach(id => { const el = document.getElementById(id); if(el) el.value=''; });
+  const sr = document.getElementById('sresults');
+  if (sr) sr.innerHTML = `<div class="empty" style="padding:36px 0"><div class="empty-ic">🔍</div><div class="empty-t">Search for a signer</div><div class="empty-x">Type at least 2 characters</div></div>`;
+}
+
+async function doVerify() {
+  if (!_selSig) { toast('Please select a signature', 'error'); return; }
+  const vname   = document.getElementById('vname').value.trim();
+  const rawOTP  = document.getElementById('votp').value.trim().toUpperCase().replace(/-/g, '');
+  const purpose = document.getElementById('vpurpose').value.trim();
+  if (!vname)         { toast('Please enter your name', 'error'); return; }
+  if (rawOTP.length < 6) { toast('Please enter the OTP code', 'error'); return; }
+  if (!purpose)       { toast('Please enter the purpose', 'error'); return; }
+
+  const { data: sig, error } = await _supa.from('signatures').select('*').eq('id', _selSig).single();
+  if (error || !sig) { toast('Signature not found', 'error'); return; }
+
+  const storedOTP = sig.otp_code.replace(/-/g, '');
+  const ok = storedOTP === rawOTP;
+
+  // Log attempt
+  await _supa.from('verification_attempts').insert({
+    signature_id: _selSig, verifier_name: vname,
+    purpose, otp_entered: rawOTP, success: ok
+  });
+
+  // Notify owner
+  const msgText = ok
+    ? `✅ Your signature "${sig.signer_name}" was successfully verified by "${vname}". Purpose: "${purpose}".`
+    : `⚠️ FAILED verification on your signature "${sig.signer_name}" by "${vname}". Purpose: "${purpose}". Wrong OTP was entered.`;
+
+  await _supa.from('notifications').insert({
+    user_id: sig.user_id, message: msgText, type: ok ? 'success' : 'warning'
+  });
+
+  showResult(ok, sig.signer_name, vname, purpose);
+}
+
+function showResult(ok, sigName, verifier, purpose) {
+  document.getElementById('res-content').innerHTML = ok ? `
+    <div class="rres">
+      <div class="ric">✅</div>
+      <div class="rtitle ok">Signature Verified!</div>
+      <p style="color:var(--muted);font-size:.875rem;margin-bottom:4px">The signature is authentic and valid.</p>
+      <div class="rdet">
+        <div class="rrow"><span class="rk">Owner</span><span class="rv">${h(sigName)}</span></div>
+        <div class="rrow"><span class="rk">Verified by</span><span class="rv">${h(verifier)}</span></div>
+        <div class="rrow"><span class="rk">Purpose</span><span class="rv">${h(purpose)}</span></div>
+        <div class="rrow"><span class="rk">Time</span><span class="rv">${new Date().toLocaleString()}</span></div>
+      </div>
+    </div>` : `
+    <div class="rres">
+      <div class="ric">❌</div>
+      <div class="rtitle no">Verification Failed</div>
+      <p style="color:var(--muted);font-size:.875rem;margin-bottom:4px">The OTP code is incorrect. The signature owner has been notified.</p>
+      <div class="rdet">
+        <div class="rrow"><span class="rk">Owner</span><span class="rv">${h(sigName)}</span></div>
+        <div class="rrow"><span class="rk">Attempted by</span><span class="rv">${h(verifier)}</span></div>
+        <div class="rrow"><span class="rk">Purpose</span><span class="rv">${h(purpose)}</span></div>
+        <div class="rrow"><span style="color:var(--err);font-size:.78rem">⚠️ Owner has been notified of this failed attempt</span></div>
+      </div>
+    </div>`;
+  document.getElementById('res-modal').classList.remove('hidden');
+}
+
+function closeResult() {
+  document.getElementById('res-modal').classList.add('hidden');
+  resetVerify();
+}
+
+// ─── NOTIFICATIONS ───────────────────────────────────────────
+async function loadNotifs() {
+  if (!_user) return;
+  const list = document.getElementById('notif-list');
+  list.innerHTML = `<div style="text-align:center;padding:40px"><div class="spinner" style="margin:0 auto"></div></div>`;
+  const { data } = await _supa.from('notifications').select('*')
+    .eq('user_id', _user.id).order('created_at', { ascending: false }).limit(50);
+  if (!data?.length) {
+    list.innerHTML = `<div class="empty"><div class="empty-ic">🔔</div><div class="empty-t">No notifications</div><div class="empty-x">You'll be alerted when someone tries to verify your signature</div></div>`;
+    return;
+  }
+  list.innerHTML = data.map(n => `
+    <div class="nitem ${n.is_read ? '' : 'unread'}" onclick="markOne('${n.id}',this)">
+      <div class="nic ${n.message.includes('⚠️') || n.message.includes('FAILED') ? 'warn' : 'info'}">
+        ${n.message.includes('⚠️') || n.message.includes('FAILED') ? '⚠️' : '✅'}
+      </div>
+      <div>
+        <div class="nmsg">${h(n.message)}</div>
+        <div class="ntime">${ago(n.created_at)}</div>
+      </div>
+    </div>`).join('');
+}
+
+async function loadBadge() {
+  if (!_user) return;
+  const { count } = await _supa.from('notifications').select('*', { count:'exact', head:true })
+    .eq('user_id', _user.id).eq('is_read', false);
+  setBadge(count || 0);
+}
+
+function setBadge(n) {
+  _unread = n;
+  const b = document.getElementById('nbadge');
+  const d = document.getElementById('navbdot');
+  if (b) { b.textContent = n; b.classList.toggle('hidden', n === 0); }
+  if (d) d.classList.toggle('hidden', n === 0);
+}
+
+async function markOne(id, el) {
+  el.classList.remove('unread');
+  await _supa.from('notifications').update({ is_read: true }).eq('id', id);
+  setBadge(Math.max(0, _unread - 1));
+}
+
+async function markAllRead() {
+  if (!_user) return;
+  await _supa.from('notifications').update({ is_read: true }).eq('user_id', _user.id);
+  document.querySelectorAll('.nitem.unread').forEach(el => el.classList.remove('unread'));
+  setBadge(0); toast('All marked as read', 'info');
+}
+
+function setupRealtime() {
+  if (!_user) return;
+  _supa.channel('notifs-' + _user.id)
+    .on('postgres_changes', {
+      event: 'INSERT', schema: 'public', table: 'notifications',
+      filter: `user_id=eq.${_user.id}`
+    }, payload => {
+      _unread++;
+      setBadge(_unread);
+      const msg = payload.new.message;
+      const isWarn = msg.includes('⚠️') || msg.includes('FAILED');
+      toast((msg.length > 80 ? msg.substring(0,80) + '…' : msg), isWarn ? 'error' : 'success');
+    })
+    .subscribe();
+}
+
+// ─── HELPERS ─────────────────────────────────────────────────
+function h(str) {
+  const d = document.createElement('div');
+  d.textContent = String(str || '');
+  return d.innerHTML;
+}
+function fdate(s) {
+  return new Date(s).toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' });
+}
+function ago(s) {
+  const d = Date.now() - new Date(s).getTime();
+  const m = Math.floor(d/60000), hr = Math.floor(d/3600000), dy = Math.floor(d/86400000);
+  if (m < 1) return 'Just now';
+  if (m < 60) return m + 'm ago';
+  if (hr < 24) return hr + 'h ago';
+  if (dy < 7) return dy + 'd ago';
+  return fdate(s);
+}
+let _tt;
+function toast(msg, type='info') {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.className = 'show ' + type;
+  clearTimeout(_tt); _tt = setTimeout(() => el.className = '', 4200);
+}
+</script>
+</body>
+</html>
